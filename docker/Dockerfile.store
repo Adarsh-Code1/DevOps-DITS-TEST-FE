@@ -1,0 +1,28 @@
+# Stage 1: Build Store
+FROM node:24-alpine AS build
+
+WORKDIR /app
+COPY client/ ./client/
+
+WORKDIR /app/client
+
+RUN npm ci
+RUN npm run build:libs
+RUN npm run build:store
+
+# Stage 2: Nginx + runtime config generation
+FROM nginx:alpine AS runtime
+
+RUN apk add --no-cache nodejs
+
+WORKDIR /usr/share/nginx/html
+
+RUN rm -f /etc/nginx/conf.d/default.conf
+
+COPY docker/nginx.store.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/client/dist/devops-client/browser/ /usr/share/nginx/html/
+COPY --from=build /app/client/scripts/ /opt/client/scripts/
+
+EXPOSE 4200
+
+CMD ["sh", "-c", "node /opt/client/scripts/generate-config.mjs --app devops-client --out /usr/share/nginx/html/config.json && exec nginx -g 'daemon off;'"]
