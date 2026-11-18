@@ -1,0 +1,37 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr: none
+
+resources:
+  repositories:
+    - repository: pipelineTemplates
+      type: git
+      name: DevOps-Test-Store/DevOps-Pipeline-Templates
+      ref: refs/heads/main
+
+pool:
+  name: devops-test-store-pool
+
+variables:
+  - group: DevOps-Store-Deployment
+
+steps:
+  - checkout: self
+  - checkout: pipelineTemplates
+
+  - template: templates/frontend/deploy/deploy.yml@pipelineTemplates
+    parameters:
+      dockerfile: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE/docker/Dockerfile.store
+      imageRepository: adarsh045/devops-store-frontend
+      buildContext: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE
+      serviceName: store-frontend
+
+  - template: templates/frontend/deploy/deploy.yml@pipelineTemplates
+    parameters:
+      dockerfile: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE/docker/Dockerfile.admin
+      imageRepository: adarsh045/devops-store-admin
+      buildContext: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE
+      serviceName: admin-portal
