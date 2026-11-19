@@ -25,4 +25,7 @@ COPY --from=build /app/client/scripts/ /opt/client/scripts/
 
 EXPOSE 4200
 
-CMD ["sh", "-c", "node /opt/client/scripts/generate-config.mjs --app devops-client --out /usr/share/nginx/html/config.json && exec nginx -g 'daemon off;'"]
+RUN mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp && chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx /opt/client
+
+USER nginx
+CMD ["sh", "-c", "node /opt/client/scripts/generate-config.mjs --app devops-client --out /usr/share/nginx/html/config.json && exec nginx -g 'daemon off; pid /tmp/nginx.pid;']"
