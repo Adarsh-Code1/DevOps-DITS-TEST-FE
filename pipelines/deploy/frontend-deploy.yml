@@ -20,18 +20,37 @@ variables:
 
 steps:
   - checkout: self
+    path: s/DevOps-DITS-TEST-FE
+
   - checkout: pipelineTemplates
+    path: s/DevOps-Pipeline-Templates
 
   - template: templates/frontend/deploy/deploy.yml@pipelineTemplates
     parameters:
-      dockerfile: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE/docker/Dockerfile.store
+      dockerfile: $(Pipeline.Workspace)/s/DevOps-DITS-TEST-FE/docker/Dockerfile.store
       imageRepository: adarsh045/devops-store-frontend
-      buildContext: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE
+      buildContext: $(Pipeline.Workspace)/s/DevOps-DITS-TEST-FE
       serviceName: store-frontend
+      blueService: store-frontend-blue
+      greenService: store-frontend-green
+      blueContainer: devops-test-store-store-frontend-blue-1
+      greenContainer: devops-test-store-store-frontend-green-1
+      upstreamFile: deployment/blue-green/upstreams/store-frontend.conf
+      upstreamName: store_frontend_active
+      targetPort: '4200'
+      proxyHealthHost: store.dits.local
 
   - template: templates/frontend/deploy/deploy.yml@pipelineTemplates
     parameters:
-      dockerfile: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE/docker/Dockerfile.admin
+      dockerfile: $(Pipeline.Workspace)/s/DevOps-DITS-TEST-FE/docker/Dockerfile.admin
       imageRepository: adarsh045/devops-store-admin
-      buildContext: $(Build.SourcesDirectory)/DevOps-DITS-TEST-FE
+      buildContext: $(Pipeline.Workspace)/s/DevOps-DITS-TEST-FE
       serviceName: admin-portal
+      blueService: admin-portal-blue
+      greenService: admin-portal-green
+      blueContainer: devops-test-store-admin-portal-blue-1
+      greenContainer: devops-test-store-admin-portal-green-1
+      upstreamFile: deployment/blue-green/upstreams/admin-portal.conf
+      upstreamName: admin_portal_active
+      targetPort: '4300'
+      proxyHealthHost: admin.dits.local
