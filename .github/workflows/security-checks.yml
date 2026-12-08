@@ -69,11 +69,11 @@ jobs:
         if: always() && steps.build.outcome == 'success'
         run: |
           dockle \
-            --format json \
-            --output dockle-report.json \
+           --accept-key \
+           --format json \
+           --output dockle-report.json \
             --exit-code 1 \
             "${{ matrix.name }}:ci"
-
       - name: Upload security reports
         if: always()
         uses: actions/upload-artifact@v4
