@@ -1,4 +1,4 @@
-name: D-4/D-5 Supply Chain - Multi-Arch, SBOM, Provenance and Signing
+name: D-3/D-5 Supply Chain - Syft SBOM, Cosign Signing, Multi-Arch
 
 on:
   push:
@@ -83,18 +83,19 @@ jobs:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: cosign sign --yes --recursive "$IMAGE@$DIGEST"
 
-      - name: Generate CycloneDX SBOM with Trivy
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Generate SBOM with Syft
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          scan-type: image
-          image-ref: ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}
-          format: cyclonedx
-          output: sbom.cdx.json
+          image: ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
 
       - name: Attach SBOM as signed attestation
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$IMAGE@$DIGEST"
+        run: cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$IMAGE@$DIGEST"
 
       - name: Verify signature and SBOM attestation
         env:
@@ -103,12 +104,12 @@ jobs:
           ISSUER: https://token.actions.githubusercontent.com
         run: |
           cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE@$DIGEST" > verify-signature.json
-          cosign verify-attestation --type cyclonedx --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE@$DIGEST" > verify-attestation.json
+          cosign verify-attestation --type spdxjson --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE@$DIGEST" > verify-attestation.json
           {
             echo "### ${{ matrix.name }}"
             echo "- Image: \`$IMAGE@$DIGEST\`"
             echo "- Signature: verified"
-            echo "- SBOM attestation (CycloneDX): verified"
+            echo "- Syft SBOM attestation (SPDX): verified"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload SBOM and verification output
@@ -117,7 +118,7 @@ jobs:
         with:
           name: supply-chain-${{ matrix.name }}
           path: |
-            sbom.cdx.json
+            sbom.spdx.json
             verify-signature.json
             verify-attestation.json
             manifest.txt
