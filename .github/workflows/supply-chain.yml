@@ -2,6 +2,7 @@ name: D-3/D-5 Supply Chain - Syft SBOM, Cosign Signing, Multi-Arch
 
 on:
   push:
+    branches-ignore: ["demo/**"]  # never publish deliberately vulnerable demo images
   workflow_dispatch:
 
 # Deny everything by default; the job asks only for what it needs.
