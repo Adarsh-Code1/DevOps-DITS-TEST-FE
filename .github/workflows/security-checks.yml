@@ -67,13 +67,19 @@ jobs:
 
       - name: Dockle container security scan
         if: always() && steps.build.outcome == 'success'
+        # KEY_SHA512 is set by the official nginx base image to verify the
+        # checksum of nginx's package signing key. It is a checksum, not a
+        # secret, so only that one key is accepted for CIS-DI-0010.
+        # The gate fails on WARN or FATAL findings.
         run: |
           dockle \
-           --accept-key \
-           --format json \
-           --output dockle-report.json \
+            --accept-key KEY_SHA512 \
+            --format json \
+            --output dockle-report.json \
             --exit-code 1 \
+            --exit-level WARN \
             "${{ matrix.name }}:ci"
+
       - name: Upload security reports
         if: always()
         uses: actions/upload-artifact@v4
