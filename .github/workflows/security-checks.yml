@@ -19,7 +19,7 @@ jobs:
           - name: store-frontend
             dockerfile: docker/Dockerfile.store
           - name: admin-frontend
-            dockerfile: docker/Dockerfile.admin.d1
+            dockerfile: docker/Dockerfile.admin
 
     steps:
       - name: Checkout repository
