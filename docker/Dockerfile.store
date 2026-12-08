@@ -11,11 +11,6 @@ COPY client/ ./
 RUN npm run build:libs \
     && npm run build:store
 
-# D-2 DEMO ONLY: deliberately vulnerable package (minimist 1.2.5,
-# CVE-2021-44906, CRITICAL) to prove the Trivy CRITICAL gate fails CI.
-FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS vuln-demo
-RUN npm install --prefix /demo --no-audit --no-fund minimist@1.2.5
-
 # Stage 2: Minimal Nginx runtime (no Node.js)
 FROM nginx:stable-alpine3.24@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS runtime
 
@@ -37,8 +32,6 @@ COPY --chmod=0555 docker/generate-config.sh /usr/local/bin/generate-config.sh
 
 # Static files stay root-owned and read-only; nginx only writes config.json
 COPY --from=build /app/client/dist/devops-client/browser/ /usr/share/nginx/html/
-
-COPY --from=vuln-demo /demo/node_modules /opt/vuln-demo/node_modules
 
 WORKDIR /usr/share/nginx/html
 
