@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Keep digest-pinned base images up to date
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: weekly
+  # Keep SHA-pinned GitHub Actions up to date
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly

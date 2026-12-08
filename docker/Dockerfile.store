@@ -1,5 +1,5 @@
 # Stage 1: Build Store Frontend
-FROM node:24-alpine AS build
+FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
 
 WORKDIR /app/client
 
@@ -12,7 +12,7 @@ RUN npm run build:libs \
     && npm run build:store
 
 # Stage 2: Minimal Nginx runtime (no Node.js)
-FROM nginx:stable-alpine3.24 AS runtime
+FROM nginx:stable-alpine3.24@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3 AS runtime
 
 # Patch OS packages; config.json is rendered by a POSIX shell script
 RUN apk upgrade --no-cache \

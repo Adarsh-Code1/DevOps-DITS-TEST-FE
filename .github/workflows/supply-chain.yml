@@ -1,0 +1,107 @@
+name: D-4 Supply Chain - SBOM, Provenance and Signing
+
+on:
+  push:
+  workflow_dispatch:
+
+# Deny everything by default; the job asks only for what it needs.
+permissions: {}
+
+jobs:
+  publish-sign:
+    name: Publish and sign - ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read      # checkout
+      packages: write     # push to GHCR
+      id-token: write     # keyless Cosign signing (GitHub OIDC)
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: store-frontend
+            dockerfile: docker/Dockerfile.store
+          - name: admin-frontend
+            dockerfile: docker/Dockerfile.admin
+
+    env:
+      IMAGE: ghcr.io/adarsh-code1/devops-store-${{ matrix.name }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push with SBOM and provenance
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign image (keyless)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+      - name: Generate CycloneDX SBOM with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}
+          format: cyclonedx
+          output: sbom.cdx.json
+
+      - name: Attach SBOM as signed attestation
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$IMAGE@$DIGEST"
+
+      - name: Verify signature and SBOM attestation
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          IDENTITY: ${{ github.server_url }}/${{ github.workflow_ref }}
+          ISSUER: https://token.actions.githubusercontent.com
+        run: |
+          cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE@$DIGEST" > verify-signature.json
+          cosign verify-attestation --type cyclonedx --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$IMAGE@$DIGEST" > verify-attestation.json
+          {
+            echo "### ${{ matrix.name }}"
+            echo "- Image: \`$IMAGE@$DIGEST\`"
+            echo "- Signature: verified"
+            echo "- SBOM attestation (CycloneDX): verified"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SBOM and verification output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: supply-chain-${{ matrix.name }}
+          path: |
+            sbom.cdx.json
+            verify-signature.json
+            verify-attestation.json
+          if-no-files-found: warn
+          retention-days: 30
