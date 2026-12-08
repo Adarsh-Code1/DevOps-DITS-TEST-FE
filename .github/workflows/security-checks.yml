@@ -1,0 +1,86 @@
+name: D-2 Frontend Docker Security Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  security-scan:
+    name: Security Scan - ${{ matrix.name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: store-frontend
+            dockerfile: docker/Dockerfile.store
+          - name: admin-frontend
+            dockerfile: docker/Dockerfile.admin.d1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ${{ matrix.dockerfile }}
+          failure-threshold: error
+
+      - name: Build Docker image
+        id: build
+        run: |
+          docker build \
+            -f "${{ matrix.dockerfile }}" \
+            -t "${{ matrix.name }}:ci" \
+            .
+
+      - name: Trivy vulnerability report
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ matrix.name }}:ci
+          format: json
+          output: trivy-report.json
+          exit-code: "0"
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+
+      - name: Trivy CRITICAL vulnerability gate
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ matrix.name }}:ci
+          format: table
+          exit-code: "1"
+          severity: CRITICAL
+
+      - name: Install Dockle
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          curl -sfL https://github.com/goodwithtech/dockle/releases/download/v0.4.15/dockle_0.4.15_Linux-64bit.tar.gz \
+            -o /tmp/dockle.tar.gz
+          tar -xzf /tmp/dockle.tar.gz -C /tmp dockle
+          sudo install -m 0755 /tmp/dockle /usr/local/bin/dockle
+          dockle --version
+
+      - name: Dockle container security scan
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          dockle \
+            --format json \
+            --output dockle-report.json \
+            --exit-code 1 \
+            "${{ matrix.name }}:ci"
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports-${{ matrix.name }}
+          path: |
+            trivy-report.json
+            dockle-report.json
+          if-no-files-found: warn
+          retention-days: 30
